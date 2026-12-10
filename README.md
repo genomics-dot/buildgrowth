@@ -2,6 +2,8 @@
 
 See which directories grew during a build, even when the build fails. Wrap the command you already run. BuildGrowth reports the largest changes under the selected directory and returns the command's exit code.
 
+[Download buildgrowth.py](https://github.com/genomics-dot/buildgrowth/releases/download/v0.1.0/buildgrowth.py) and run it with Python 3.8 or later. If you save it outside your project, use its full path in the examples below.
+
 ```sh
 python3 buildgrowth.py -- npm run build
 python3 buildgrowth.py --root target -- cargo test
