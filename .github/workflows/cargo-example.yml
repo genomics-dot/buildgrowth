@@ -1,0 +1,46 @@
+name: Measure ripgrep build growth
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  compare:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: BurntSushi/ripgrep
+          ref: 669cb4c755db20b26c3af3d923c042ae224c7496
+          path: upstream
+          persist-credentials: false
+      - name: Install the pinned compiler
+        run: rustup toolchain install 1.96.0 --profile minimal
+      - name: Measure two fresh dev builds
+        working-directory: upstream
+        shell: bash
+        run: |
+          set -euo pipefail
+          rustc +1.96.0 -Vv
+          cargo +1.96.0 fetch --locked
+          for level in 2 0; do
+            export CARGO_PROFILE_DEV_DEBUG="$level"
+            export CARGO_TARGET_DIR="$RUNNER_TEMP/target-debug-$level"
+            root="$CARGO_TARGET_DIR/debug"
+            mkdir -p "$root"
+            blocks_before=$(du -s -B1 "$root" | cut -f1)
+            report="$RUNNER_TEMP/run-$level.log"
+            if ! python3 "$GITHUB_WORKSPACE/buildgrowth.py" --root "$root" --json -- \
+              cargo +1.96.0 build --locked --bin rg 2>"$report"; then
+              tail -60 "$report"
+              exit 1
+            fi
+            "$root/rg" --version
+            printf 'buildgrowth\n' | "$root/rg" -x buildgrowth
+            tail -1 "$report"
+            blocks_after=$(du -s -B1 "$root" | cut -f1)
+            printf 'DEV_DEBUG=%s allocated_growth_bytes=%s executable_bytes=%s\n' \
+              "$level" "$((blocks_after - blocks_before))" "$(stat -c %s "$root/rg")"
+          done
