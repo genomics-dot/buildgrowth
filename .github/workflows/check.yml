@@ -1,0 +1,23 @@
+name: Check build growth
+on: [push, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  test:
+    strategy:
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Exercise actual builds and failed commands
+        run: python3 -B test_buildgrowth.py
+      - name: Show the disk cost of building a wheel
+        run: |
+          python3 -m venv "$RUNNER_TEMP/buildgrowth-venv"
+          "$RUNNER_TEMP/buildgrowth-venv/bin/python" -m pip install setuptools wheel
+          mkdir -p "$RUNNER_TEMP/wheel-example"
+          cd "$RUNNER_TEMP/wheel-example"
+          printf 'from setuptools import setup\nsetup(name="growth_demo", version="1.0", py_modules=["demo"])\n' > setup.py
+          printf 'VALUE = 42\n' > demo.py
+          python3 "$GITHUB_WORKSPACE/buildgrowth.py" -- "$RUNNER_TEMP/buildgrowth-venv/bin/python" -m pip wheel --no-build-isolation --no-deps -w dist .
